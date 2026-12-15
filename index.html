@@ -68,7 +68,7 @@ figcaption{font-weight:650;margin-bottom:12px}
 @media print{.download{display:none}body{font-size:10pt;line-height:1.35}header,section,footer{padding:7px 0}section h3,p,h2,figure,pre,aside,ol,ul{margin:6px 0}th,td,li{padding:4px}table{font-size:9pt}.zone,article,aside,pre{padding:8px}.zone{margin-top:7px}.nodes{margin-top:5px}.flow{font-size:9.5pt}header p{font-size:11pt}h2{font-size:16pt}.tile{min-height:37px}.boundary{padding:7px}}
 @media screen and (max-width:680px){.nodes .catalog{overflow-wrap:anywhere}}
 @media print{.flow li{padding:2px}.flow .tile{min-height:32px;padding:3px}.flow .join{margin:1px}}
-figure .boundary .nodes{grid-template-columns:repeat(3,minmax(0,1fr))} @media screen and (max-width:680px){figure .boundary .nodes{grid-template-columns:1fr}.nodes .catalog:first-child:before{content:"Raw"}.nodes .catalog:nth-child(2):before{content:"Curated"}.nodes .catalog:last-child:before{content:"Serving"}} @media print{.zone h3{margin:2px 0}.catalog{padding:4px}} </style>
+figure .boundary .nodes{grid-template-columns:repeat(3,minmax(0,1fr))} @media screen and (max-width:680px){figure .boundary .nodes{grid-template-columns:1fr}.nodes .catalog:first-child:before{content:"Raw"}.nodes .catalog:nth-child(2):before{content:"Curated"}.nodes .catalog:last-child:before{content:"Serving"}} @media print{.zone h3{margin:2px 0}.catalog{padding:4px}} @media print{#example pre{font-size:9pt;line-height:1.24}#example p{font-size:9.5pt}} </style>
 </head>
 <body>
 <main>
@@ -156,6 +156,54 @@ figure .boundary .nodes{grid-template-columns:repeat(3,minmax(0,1fr))} @media sc
 <h3>Domain schemas within lab_curated</h3>
 <p>Developer 01 can work in <code>dev01_pricing</code> and <code>dev01_reference</code> while developer 02 uses <code>dev02_pricing</code> and <code>dev02_reference</code>. Each can keep the same object names. A domain schema can also hold files in a volume.</p>
 <p>These examples use short fictional identifiers. Development mode can add a further <code>dev_</code> prefix to bundle-managed schemas.</p>
+<div id="example" style="break-before:page">
+<h3>Worked example · One notebook across DEV and QA</h3>
+<p>Suppose a report joins orders to customers. The original SQL hardcodes both locations.</p>
+<pre>FROM lab_curated.qa_silver.orders AS o
+JOIN lab_curated.qa_gold.customers AS c
+  ON o.customer_id = c.customer_id</pre>
+<p><b>1. Choose the destination at deployment.</b> These fictional Databricks Asset Bundle (DAB) excerpts use the same curated catalog for both targets.</p>
+<pre>targets:
+  dev:
+    variables:
+      curated_catalog: lab_curated
+      schema_prefix: ${workspace.current_user.short_name}_
+  qa:
+    variables:
+      curated_catalog: lab_curated
+      schema_prefix: qa_</pre>
+<p><b>2. Set job defaults.</b> The job passes these parameters to the notebook task. Both layers share the catalog supplied as <code>silver_catalog</code>.</p>
+<pre>resources:
+  jobs:
+    order_report:
+      parameters:
+        - name: silver_catalog
+          default: ${var.curated_catalog}
+        - name: silver_schema
+          default: ${var.schema_prefix}silver
+        - name: gold_schema
+          default: ${var.schema_prefix}gold</pre>
+<p><b>3. Resolve the names once per notebook.</b> This Python cell reads the job values, checks for missing inputs and runs the same join for each target.</p>
+<pre>def required(key):
+    dbutils.widgets.text(key, "")
+    value = dbutils.widgets.get(key).strip()
+    if not value:
+        raise ValueError(f"Missing {key}")
+    return value
+
+catalog = required("silver_catalog")
+silver = f"{catalog}.{required('silver_schema')}"
+gold = f"{catalog}.{required('gold_schema')}"
+
+report = spark.sql(f"""
+    SELECT o.order_id, c.customer_id
+    FROM {silver}.orders AS o
+    JOIN {gold}.customers AS c
+      ON o.customer_id = c.customer_id
+""")</pre>
+<p><b>Result.</b> For developer <code>dev01</code>, the first read is <code>lab_curated.dev01_silver.orders</code>. QA reads <code>lab_curated.qa_silver.orders</code>. The table names and join logic stay the same.</p>
+<p><b>Refactoring scope.</b> Replace each hardcoded catalog and schema in reads and writes once. Reuse the two variables across queries. No separate parameter is needed for every table. This example assumes trusted job values and simple identifiers. Quote each identifier with backticks if it contains a hyphen.</p>
+</div>
 </section>
 <section class="flow">
 <h2><span>05</span>CI/CD workflow</h2>
@@ -232,5 +280,6 @@ figure .boundary .nodes{grid-template-columns:repeat(3,minmax(0,1fr))} @media sc
 </main>
 </body>
 </html>
+
 
 
