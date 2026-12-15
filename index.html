@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Lakehouse CI/CD | Shared development and acceptance testing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f6;color:#18324a;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1050px;margin:32px auto;background:white;box-shadow:0 6px 32px #1232}
+header,section,footer{padding:32px 5%}
+header{background:#102e47;color:white;border-top:6px solid #34c5b2}
+small,h3,footer{font-size:.79rem;letter-spacing:.09em;font-weight:700;text-transform:uppercase}
+small{color:#8ce4d9}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.08;letter-spacing:-.04em;margin-top:18px}
+header p{max-width:760px;color:#e0edf5;font-size:1.1rem}
+section{border-bottom:1px solid #dce5eb}
+h2{font-size:1.5rem;line-height:1.25;letter-spacing:-.025em}
+h2 span{color:#08776e;margin-right:12px;font-size:1rem}
+code{font: .92em Consolas,monospace;overflow-wrap:anywhere}
+.zone{padding:18px;border:1px solid #9ed5ce;background:#edf9f7;border-radius:10px;margin-top:16px}
+.zone h3{color:#08665d}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+article{background:white;border-radius:6px;border:1px solid #d5e5e6;padding:14px}
+article b,article code{display:block;margin-bottom:6px}
+.prod{background:#eff4fc;border-color:#bacde6}
+.prod h3{color:#2c507d}
+.zone p:last-child,section>p:last-child{margin-bottom:0}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.94rem;text-align:left}
+th,td{padding:11px 9px;border-bottom:1px solid #dce5eb;vertical-align:top}
+thead{background:#eff4f7}
+li{padding:0 0 9px 5px}
+li::marker{font-weight:bold;color:#08776e}
+aside{border-left:4px solid #d39426;background:#fff7e6;padding:14px 18px;margin-top:20px}
+footer{color:#486276;letter-spacing:.04em}
+@media(max-width:680px){main{margin:0}.grid{grid-template-columns:1fr}section{padding:24px 4%}th,td{padding:8px 5px}}
+@page{margin:15mm}
+@media print{body{background:white;font-size:11pt}main{box-shadow:none;margin:0}header,section,footer{padding:14px 0}header,header p,small{background:white;color:#18324a}h1{font-size:28pt}.scroll{overflow:visible}table{font-size:10pt}.flow{break-before:page}article,aside,tr,.zone,li{break-inside:avoid}h2{break-after:avoid}}
+pre,blockquote{background:#edf6f7;border-left:4px solid #08776e;margin:16px 0;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+section h3{margin-top:20px;color:#08665d}
+@media print{.flow{break-before:auto}section:nth-of-type(3),section:nth-of-type(5),section:nth-of-type(6){break-before:page}h3{break-after:avoid}blockquote{break-inside:avoid}}
+figure{margin:20px 0;break-inside:avoid;font-size:14px;text-align:center;line-height:1.35}
+figcaption{font-weight:650;margin-bottom:12px}
+.map{display:grid;grid-template-columns:3fr 1fr;gap:12px}
+.boundary{border:2px solid #22877c;border-radius:12px;padding:12px;background:#effaf8}
+.boundary:last-child{border-color:#5275a2;background:#eff4fc}
+.nodes,.lane{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.nodes{gap:7px;margin:12px 0 0}
+.boundary:last-child .nodes{grid-template-columns:1fr}
+.tile{position:relative;background:white;border:1px solid #95b7c4;border-radius:7px;padding:9px 3px;display:grid;align-content:center;min-height:62px;overflow-wrap:anywhere}
+.tile b{color:#10566a}
+.down{display:block;color:#07695e;font-size:20px;line-height:1.15}
+.catalog{background:#183950;color:white;border-radius:6px;padding:9px 3px;display:grid;gap:3px}
+.lane .tile+.tile:before{content:"→";position:absolute;left:-23px;top:50%;transform:translateY(-50%);width:22px;font-size:19px;color:#08776e}
+.lane .tile:last-child{background:#e2f5ef;border-color:#22877c}
+.lane:last-child .tile:last-child{background:#e6eefb;border-color:#5275a2}
+.join{font-size:13px;font-weight:600;color:#526478;margin:5px 0}
+.join:before{content:"↓";margin-right:6px;color:#08776e}
+@media screen and (max-width:680px){.map,.lane,.nodes{grid-template-columns:1fr}.lane .tile+.tile:before{content:"↓";top:-12px;left:calc(50% - 11px)}.tile{min-height:48px}}
+@media print{figure{font-size:9pt;print-color-adjust:exact}.catalog{color:#183950;background:white;border:1px solid #5275a2}.tile{min-height:45px;padding:5px}.join{margin:2px}.flow h3{break-after:avoid}}
+@media screen and (max-width:680px){.nodes[aria-hidden] span+span{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>Architecture overview &nbsp; / &nbsp; Azure DevOps + Databricks</small>
+<h1>Lakehouse CI/CD</h1>
+<p>Developers work in personal environments. QA runs user acceptance testing (UAT) against a shared deployment. Both use the same non-production workspace, alongside a stable release candidate. Production has its own workspace.</p>
+</header>
+<section>
+<h2><span>01</span>Current CI/CD approach</h2>
+<p>Azure DevOps runs continuous integration checks on pull requests and deploys merged changes through branch-specific pipelines. Databricks Asset Bundles define four deployment targets for the same lakehouse code.</p>
+<p>Developers control their personal deployments. The shared QA target tracks integrated changes for user acceptance testing. The release target gives teams a stable version for demonstrations while development continues.</p>
+</section>
+<section>
+<h2><span>02</span>Environment architecture</h2>
+<p>Databricks Asset Bundles define where code runs and which schemas it writes to. All workspace, catalog, user and table names below are fictional.</p>
+<figure>
+<figcaption>Workspace boundaries and schema destinations</figcaption>
+<div class="map">
+<div class="boundary"><b>example-lab · Shared workspace</b>
+<div class="nodes">
+<div class="tile"><b>Personal DEV</b><code>alex_* · sam_*</code></div>
+<div class="tile"><b>QA / UAT</b><code>qa_*</code></div>
+<div class="tile"><b>RELEASE</b><code>release_*</code></div>
+</div>
+<div class="nodes" aria-hidden="true"><span class="down">↓</span><span class="down">↓</span><span class="down">↓</span></div>
+<div class="catalog"><code>lab_raw</code><code>lab_curated</code></div>
+</div>
+<div class="boundary"><b>example-live · Dedicated</b>
+<div class="nodes"><div class="tile"><b>PROD</b>Unprefixed</div></div>
+<div class="nodes"><span class="down">↓</span></div>
+<div class="catalog"><code>live_raw</code><code>live_curated</code></div>
+</div></div>
+</figure>
+<div class="zone">
+<h3>Shared workspace &nbsp; / &nbsp; example-lab</h3>
+<p>Catalogs in Unity Catalog &nbsp; <code>lab_raw</code> and <code>lab_curated</code></p>
+<div class="grid">
+<article><b>DEV · per developer</b><code>alex_* &nbsp; sam_*</code>Each developer deploys and runs their own changes. Schedules stay paused.</article>
+<article><b>QA · shared UAT</b><code>qa_*</code>Testers work against the latest successfully deployed version of <code style="display:inline">develop</code>.</article>
+<article><b>RELEASE · pre-production</b><code>release_*</code>The release candidate stays in place between release deployments for demos and repeatable code testing.</article>
+</div>
+</div>
+<div class="zone prod">
+<h3>Production workspace &nbsp; / &nbsp; example-live</h3>
+<p>Catalogs in Unity Catalog &nbsp; <code>live_raw</code> and <code>live_curated</code></p>
+<p><b>PROD</b> uses dedicated catalogs and unprefixed Bronze, Silver and Gold schemas.</p>
+</div>
+</section>
+<section>
+<h2><span>03</span>Environment configuration</h2>
+<div class="scroll"><table>
+<thead><tr><th>Setting</th><th>DEV</th><th>QA / UAT</th><th>RELEASE</th><th>PROD</th></tr></thead>
+<tbody>
+<tr><th>Workspace</th><td>Shared</td><td>Shared</td><td>Shared</td><td>Dedicated</td></tr>
+<tr><th>Git branch</th><td>feature/*</td><td>develop</td><td>release</td><td>main</td></tr>
+<tr><th>Bundle target</th><td>dev</td><td>qa</td><td>release</td><td>prod</td></tr>
+<tr><th>Bundle mode</th><td>Development</td><td>Production</td><td>Production</td><td>Production</td></tr>
+<tr><th>Schema prefix</th><td><code>&lt;user&gt;_</code></td><td>qa_</td><td>release_</td><td>None</td></tr>
+<tr><th>Deployment</th><td>Manual</td><td>Automatic</td><td>Automatic</td><td>Approval gate*</td></tr>
+<tr><th>Schedules</th><td>Paused</td><td>Enabled</td><td>Enabled</td><td>Enabled</td></tr>
+<tr><th>Purpose</th><td>Personal testing</td><td>Integration and UAT</td><td>Client demos</td><td>Live operations</td></tr>
+</tbody></table></div>
+<p>* The production pipeline references an Azure DevOps environment. The live approval setting was not verified.</p>
+<h3>Unity Catalog separation</h3>
+<div class="scroll"><table><thead><tr><th>Target</th><th>Raw catalog</th><th>Curated catalog</th></tr></thead>
+<tbody>
+<tr><th>DEV</th><td>lab_raw</td><td>lab_curated</td></tr>
+<tr><th>QA / UAT</th><td>lab_raw</td><td>lab_curated</td></tr>
+<tr><th>RELEASE</th><td>lab_raw</td><td>lab_curated</td></tr>
+<tr><th>PROD</th><td>live_raw</td><td>live_curated</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2><span>04</span>How multiple developers work independently</h2>
+<p>Each developer signs in with their own identity and deploys from their feature branch.</p>
+<pre><code>databricks bundle deploy -t dev</code></pre>
+<p>The bundle resolves the following setting at deployment time.</p>
+<pre><code>schema_prefix: ${workspace.current_user.short_name}_</code></pre>
+<p>The DEV target derives its schema prefix from the deploying user’s short name. QA and RELEASE each use a fixed prefix. The same pipeline can therefore write to five distinct destinations in this example.</p>
+<div class="scroll"><table>
+<thead><tr><th>Deployment</th><th>Raw schema</th><th>Curated Gold table</th></tr></thead>
+<tbody>
+<tr><th>DEV · Alex</th><td><code>lab_raw.alex_bronze</code></td><td><code>lab_curated.alex_gold.orders</code></td></tr>
+<tr><th>DEV · Sam</th><td><code>lab_raw.sam_bronze</code></td><td><code>lab_curated.sam_gold.orders</code></td></tr>
+<tr><th>QA / UAT</th><td><code>lab_raw.qa_bronze</code></td><td><code>lab_curated.qa_gold.orders</code></td></tr>
+<tr><th>RELEASE</th><td><code>lab_raw.release_bronze</code></td><td><code>lab_curated.release_gold.orders</code></td></tr>
+<tr><th>PROD</th><td><code>live_raw.bronze</code></td><td><code>live_curated.gold.orders</code></td></tr>
+</tbody></table></div>
+</section>
+<section class="flow">
+<h2><span>05</span>CI/CD workflow</h2>
+<figure>
+<figcaption>How a change moves from personal testing to production</figcaption>
+<div class="lane">
+<div class="tile"><b>Feature branch</b>Develop a change</div>
+<div class="tile"><b>Personal DEV</b>Deploy and test</div>
+<div class="tile"><b>Pull request</b>CI checks and review</div>
+</div>
+<div class="join">Merge after review</div>
+<div class="lane">
+<div class="tile"><b>develop</b>Integrated changes</div>
+<div class="tile"><b>Automatic deployment</b>Validate the bundle</div>
+<div class="tile"><b>QA / UAT</b>Test shared results</div>
+</div>
+<div class="join">Promote tested changes</div>
+<div class="lane">
+<div class="tile"><b>release</b>Selected changes</div>
+<div class="tile"><b>Automatic deployment</b>Update the candidate</div>
+<div class="tile"><b>RELEASE</b>Stable demo version</div>
+</div>
+<div class="join">Merge to main</div>
+<div class="lane">
+<div class="tile"><b>main</b>Or a version tag</div>
+<div class="tile"><b>Production approval*</b>Azure DevOps</div>
+<div class="tile"><b>PROD</b>Dedicated workspace</div>
+</div>
+</figure>
+<h3>Development and continuous integration (CI)</h3>
+<ol>
+<li><b>Test in a personal environment.</b> A developer checks out a feature branch and manually deploys it to the <code>dev</code> target using their own identity. Two branches deployed by the same user share that user’s default schemas.</li>
+<li><b>Validate the pull request.</b> Azure DevOps branch policies invoke continuous integration (CI). Checks cover linting, unit tests, bundle validation, configuration consistency and scheduling rules. A release consistency check helps keep release changes in <code>develop</code>.</li>
+</ol>
+<h3>Continuous deployment (CD)</h3>
+<div class="scroll"><table><thead><tr><th>Pipeline</th><th>Trigger</th><th>Outcome</th></tr></thead><tbody>
+<tr><th>PR validation</th><td>Pull request branch policy</td><td>Validation only</td></tr>
+<tr><th>QA deployment</th><td>Update to develop</td><td>QA / UAT</td></tr>
+<tr><th>Release deployment</th><td>Update to release</td><td>Pre-production</td></tr>
+<tr><th>Production deployment</th><td>Update to main or v* tag</td><td>Production</td></tr>
+</tbody></table></div>
+<ol start="3">
+<li><b>Deploy to QA for UAT.</b> A merge into <code>develop</code> triggers the continuous deployment (CD) pipeline. It validates and deploys the shared <code>qa</code> target. Testers review the integrated changes there.</li>
+<li><b>Prepare a release candidate.</b> Updating the <code>release</code> branch deploys the <code>release</code> target in place. Subsequent merges into <code>develop</code> can update QA independently.</li>
+<li><b>Deploy to production.</b> A merge into <code>main</code> triggers the production pipeline. A version tag matching <code>v*</code> can also trigger it. The pipeline references an Azure DevOps environment where production approval is managed.</li>
+</ol>
+<aside><b>What this means for UAT</b><br>A new deployment can change QA during a test cycle. Record the deployed commit with test results. If a team needs a fixed code version for sign-off, it can use RELEASE and hold further release deployments until testing ends. Scheduled refreshes can still change the data.</aside>
+</section>
+<section>
+<h2><span>06</span>Advantages and limitations</h2>
+<h3>Advantages</h3>
+<ul>
+<li>One non-production workspace reduces the number of workspaces the team administers.</li>
+<li>Personal schemas let developers test the same pipeline independently.</li>
+<li>Shared bundle definitions keep deployments consistent across environments.</li>
+<li>Unity Catalog centralises data governance, while production has a dedicated workspace and catalogs.</li>
+<li>Automatic deployments keep QA aligned with merged changes.</li>
+</ul>
+<h3>Limitations</h3>
+<p>Every successful deployment from <code>develop</code> can change QA during UAT. A stable release candidate helps when acceptance tests must run against a single code version.</p>
+<p><b>Scheduling.</b> Job schedules default to paused. The QA, RELEASE and PROD deployment pipelines explicitly enable them. This keeps personal deployments from starting recurring workloads.</p>
+<p><b>Deployment mode.</b> DEV uses development mode. QA, RELEASE and PROD use production mode for shared deployments. QA and RELEASE still run in the non-production workspace.</p>
+<p><b>Access and capacity.</b> Schema prefixes separate output names. Unity Catalog grants and workspace permissions determine access. Shared source data and compute capacity can still affect multiple teams.</p>
+<p><b>Scope.</b> This overview describes the repository configuration. Live access grants, branch policies and production approval settings were not independently verified.</p>
+</section>
+<section>
+<h2><span>07</span>Recommended terminology</h2>
+<h3>Shared-workspace CI/CD with schema-level separation</h3>
+<blockquote>We use Azure DevOps and Databricks Asset Bundles to deploy our lakehouse. Developers work in personal schemas within a shared non-production workspace. QA uses a dedicated set of schemas in that workspace for integration and user acceptance testing. A separate release target keeps a stable version available for client demonstrations. Production runs in its own workspace, with deployment controlled through Azure DevOps.</blockquote>
+</section>
+<footer>Lakehouse CI/CD &nbsp; / &nbsp; Anonymised architecture overview</footer>
+</main>
+</body>
+</html>
+
