@@ -49,7 +49,7 @@ figcaption{font-weight:650;margin-bottom:12px}
 .boundary:last-child{border-color:#5275a2;background:#eff4fc}
 .nodes,.lane{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 .nodes{gap:7px;margin:12px 0 0}
-.boundary:last-child .nodes{grid-template-columns:1fr}
+
 .tile{position:relative;background:white;border:1px solid #95b7c4;border-radius:7px;padding:9px 3px;display:grid;align-content:center;min-height:62px;overflow-wrap:anywhere}
 .tile b{color:#10566a}
 .down{display:block;color:#07695e;font-size:20px;line-height:1.15}
@@ -66,7 +66,9 @@ figcaption{font-weight:650;margin-bottom:12px}
 .download:hover,.download:focus{background:white;text-decoration:underline}
 @page{size:A4;margin:13mm 15mm}
 @media print{.download{display:none}body{font-size:10pt;line-height:1.35}header,section,footer{padding:7px 0}section h3,p,h2,figure,pre,aside,ol,ul{margin:6px 0}th,td,li{padding:4px}table{font-size:9pt}.zone,article,aside,pre{padding:8px}.zone{margin-top:7px}.nodes{margin-top:5px}.flow{font-size:9.5pt}header p{font-size:11pt}h2{font-size:16pt}.tile{min-height:37px}.boundary{padding:7px}}
-</style>
+@media screen and (max-width:680px){.nodes .catalog{overflow-wrap:anywhere}}
+@media print{.flow li{padding:2px}.flow .tile{min-height:32px;padding:3px}.flow .join{margin:1px}}
+figure .boundary .nodes{grid-template-columns:repeat(3,minmax(0,1fr))} @media screen and (max-width:680px){figure .boundary .nodes{grid-template-columns:1fr}.nodes .catalog:first-child:before{content:"Raw"}.nodes .catalog:nth-child(2):before{content:"Curated"}.nodes .catalog:last-child:before{content:"Serving"}} @media print{.zone h3{margin:2px 0}.catalog{padding:4px}} </style>
 </head>
 <body>
 <main>
@@ -79,34 +81,30 @@ figcaption{font-weight:650;margin-bottom:12px}
 <section>
 <h2><span>01</span>Current CI/CD approach</h2>
 <p>Azure DevOps runs continuous integration checks on pull requests and deploys merged changes through branch-specific pipelines. Databricks Asset Bundles define four deployment targets for the same lakehouse code.</p>
-<p>Developers control their personal deployments. The shared QA target tracks integrated changes for user acceptance testing. The release target gives teams a stable version for demonstrations while development continues.</p>
+<p>Three shared catalogs support ingestion, transformation and reporting. Developers control their personal deployments. The shared QA target tracks integrated changes for user acceptance testing. The release target gives teams a stable version for demonstrations while development continues.</p>
 </section>
 <section>
 <h2><span>02</span>Environment architecture</h2>
 <p>Databricks Asset Bundles define where code runs and which schemas it writes to. All workspace, catalog, user and table names below are fictional.</p>
 <figure>
-<figcaption>Workspace boundaries and schema destinations</figcaption>
-<div class="map">
-<div class="boundary"><b>example-lab · Shared workspace</b>
+<figcaption>example-lab · Three shared catalogs in the non-production workspace</figcaption>
+<div class="boundary">
+<div class="lane">
+<div class="tile"><b>lab_raw</b>Ingestion</div>
+<div class="tile"><b>lab_curated</b>Transformation</div>
+<div class="tile"><b>lab_serving</b>Power BI</div>
+</div>
 <div class="nodes">
-<div class="tile"><b>Personal DEV</b><code>alex_* · sam_*</code></div>
-<div class="tile"><b>QA / UAT</b><code>qa_*</code></div>
-<div class="tile"><b>RELEASE</b><code>release_*</code></div>
-</div>
-<div class="nodes" aria-hidden="true"><span class="down">↓</span><span class="down">↓</span><span class="down">↓</span></div>
-<div class="catalog"><code>lab_raw</code><code>lab_curated</code></div>
-</div>
-<div class="boundary"><b>example-live · Dedicated</b>
-<div class="nodes"><div class="tile"><b>PROD</b>Unprefixed</div></div>
-<div class="nodes"><span class="down">↓</span></div>
-<div class="catalog"><code>live_raw</code><code>live_curated</code></div>
+<div class="catalog"><code>dev01_bronze</code><code>dev02_bronze</code><code>qa_bronze</code></div>
+<div class="catalog"><code>dev01_pricing</code><code>dev02_pricing</code><code>qa_gold</code></div>
+<div class="catalog"><b>Reporting objects</b>Separate BI bundle<br>Reads QA Gold by default</div>
 </div></div>
 </figure>
 <div class="zone">
 <h3>Shared workspace &nbsp; / &nbsp; example-lab</h3>
-<p>Catalogs in Unity Catalog &nbsp; <code>lab_raw</code> and <code>lab_curated</code></p>
+<p>Raw holds Bronze and quarantine schemas. Curated holds Silver, Gold and domain schemas. Serving has its own deployment configuration.</p>
 <div class="grid">
-<article><b>DEV · per developer</b><code>alex_* &nbsp; sam_*</code>Each developer deploys and runs their own changes. Schedules stay paused.</article>
+<article><b>DEV · per developer</b><code>dev01_* &nbsp; dev02_*</code>Each developer deploys and runs their own changes. Schedules stay paused.</article>
 <article><b>QA · shared UAT</b><code>qa_*</code>Testers work against the latest successfully deployed version of <code style="display:inline">develop</code>.</article>
 <article><b>RELEASE · pre-production</b><code>release_*</code>The release candidate stays in place between release deployments for demos and repeatable code testing.</article>
 </div>
@@ -132,14 +130,12 @@ figcaption{font-weight:650;margin-bottom:12px}
 <tr><th>Purpose</th><td>Personal testing</td><td>Integration and UAT</td><td>Client demos</td><td>Live operations</td></tr>
 </tbody></table></div>
 <p>* The production pipeline references an Azure DevOps environment. The live approval setting was not verified.</p>
-<h3>Unity Catalog separation</h3>
-<div class="scroll"><table><thead><tr><th>Target</th><th>Raw catalog</th><th>Curated catalog</th></tr></thead>
-<tbody>
-<tr><th>DEV</th><td>lab_raw</td><td>lab_curated</td></tr>
-<tr><th>QA / UAT</th><td>lab_raw</td><td>lab_curated</td></tr>
-<tr><th>RELEASE</th><td>lab_raw</td><td>lab_curated</td></tr>
-<tr><th>PROD</th><td>live_raw</td><td>live_curated</td></tr>
-</tbody></table></div>
+<h3>Catalogs by workload</h3>
+<div class="scroll"><table><thead><tr><th>Workload</th><th>Non-production</th><th>Purpose</th></tr></thead>
+<tbody><tr><th>Raw</th><td>lab_raw</td><td>Landing, Bronze and quarantine</td></tr>
+<tr><th>Curated</th><td>lab_curated</td><td>Silver, Gold and domain-specific schemas</td></tr>
+<tr><th>Serving</th><td>lab_serving</td><td>Power BI outputs from curated Gold data</td></tr></tbody></table></div>
+<p>The four targets above belong to the lakehouse bundle. The separate BI bundle controls Serving. The production examples cover Raw and Curated only.</p>
 </section>
 <section>
 <h2><span>04</span>How multiple developers work independently</h2>
@@ -151,12 +147,15 @@ figcaption{font-weight:650;margin-bottom:12px}
 <div class="scroll"><table>
 <thead><tr><th>Deployment</th><th>Raw schema</th><th>Curated Gold table</th></tr></thead>
 <tbody>
-<tr><th>DEV · Alex</th><td><code>lab_raw.alex_bronze</code></td><td><code>lab_curated.alex_gold.orders</code></td></tr>
-<tr><th>DEV · Sam</th><td><code>lab_raw.sam_bronze</code></td><td><code>lab_curated.sam_gold.orders</code></td></tr>
+<tr><th>DEV · 01</th><td><code>lab_raw.dev01_bronze</code></td><td><code>lab_curated.dev01_gold.orders</code></td></tr>
+<tr><th>DEV · 02</th><td><code>lab_raw.dev02_bronze</code></td><td><code>lab_curated.dev02_gold.orders</code></td></tr>
 <tr><th>QA / UAT</th><td><code>lab_raw.qa_bronze</code></td><td><code>lab_curated.qa_gold.orders</code></td></tr>
 <tr><th>RELEASE</th><td><code>lab_raw.release_bronze</code></td><td><code>lab_curated.release_gold.orders</code></td></tr>
 <tr><th>PROD</th><td><code>live_raw.bronze</code></td><td><code>live_curated.gold.orders</code></td></tr>
 </tbody></table></div>
+<h3>Domain schemas within lab_curated</h3>
+<p>Developer 01 can work in <code>dev01_pricing</code> and <code>dev01_reference</code> while developer 02 uses <code>dev02_pricing</code> and <code>dev02_reference</code>. Each can keep the same object names. A domain schema can also hold files in a volume.</p>
+<p>These examples use short fictional identifiers. Development mode can add a further <code>dev_</code> prefix to bundle-managed schemas.</p>
 </section>
 <section class="flow">
 <h2><span>05</span>CI/CD workflow</h2>
@@ -164,27 +163,29 @@ figcaption{font-weight:650;margin-bottom:12px}
 <figcaption>How a change moves from personal testing to production</figcaption>
 <div class="lane">
 <div class="tile"><b>Feature branch</b>Develop a change</div>
-<div class="tile"><b>Personal DEV</b>Deploy and test</div>
+<div class="tile"><b>Personal DEV</b>Test dev01_pricing</div>
 <div class="tile"><b>Pull request</b>CI checks and review</div>
 </div>
 <div class="join">Merge after review</div>
 <div class="lane">
 <div class="tile"><b>develop</b>Integrated changes</div>
 <div class="tile"><b>Automatic deployment</b>Validate the bundle</div>
-<div class="tile"><b>QA / UAT</b>Test shared results</div>
+<div class="tile"><b>QA / UAT</b>Validate qa_gold</div>
 </div>
 <div class="join">Promote tested changes</div>
 <div class="lane">
 <div class="tile"><b>release</b>Selected changes</div>
 <div class="tile"><b>Automatic deployment</b>Update the candidate</div>
-<div class="tile"><b>RELEASE</b>Stable demo version</div>
+<div class="tile"><b>RELEASE</b>Validate release_gold</div>
 </div>
 <div class="join">Merge to main</div>
 <div class="lane">
 <div class="tile"><b>main</b>Or a version tag</div>
 <div class="tile"><b>Production approval*</b>Azure DevOps</div>
-<div class="tile"><b>PROD</b>Dedicated workspace</div>
+<div class="tile"><b>PROD</b>Validate live_curated.gold</div>
 </div>
+<div class="join">Separate BI deployment · default data source</div>
+<div class="lane"><div class="tile"><b>lab_curated.qa_gold</b>Read shared data</div><div class="tile"><b>BI bundle</b>Build reporting objects</div><div class="tile"><b>lab_serving</b>Power BI</div></div>
 </figure>
 <h3>Development and continuous integration (CI)</h3>
 <ol>
@@ -210,7 +211,7 @@ figcaption{font-weight:650;margin-bottom:12px}
 <h3>Advantages</h3>
 <ul>
 <li>One non-production workspace reduces the number of workspaces the team administers.</li>
-<li>Personal schemas let developers test the same pipeline independently.</li>
+<li>Personal layer and domain schemas keep developer outputs separate while preserving table names.</li>
 <li>Shared bundle definitions keep deployments consistent across environments.</li>
 <li>Unity Catalog centralises data governance, while production has a dedicated workspace and catalogs.</li>
 <li>Automatic deployments keep QA aligned with merged changes.</li>
@@ -225,10 +226,11 @@ figcaption{font-weight:650;margin-bottom:12px}
 <section>
 <h2><span>07</span>Recommended terminology</h2>
 <h3>Shared-workspace CI/CD with schema-level separation</h3>
-<blockquote>We use Azure DevOps and Databricks Asset Bundles to deploy our lakehouse. Developers work in personal schemas within a shared non-production workspace. QA uses a dedicated set of schemas in that workspace for integration and user acceptance testing. A separate release target keeps a stable version available for client demonstrations. Production runs in its own workspace, with deployment controlled through Azure DevOps.</blockquote>
+<blockquote>We use Azure DevOps and Databricks Asset Bundles to deploy our lakehouse. Our shared non-production workspace has Raw, Curated and Serving catalogs. Developers use personal schemas for data layers and business domains. A separate BI bundle builds reporting objects in Serving. QA uses a dedicated set of schemas in that workspace for integration and user acceptance testing. A separate release target keeps a stable version available for client demonstrations. Production runs in its own workspace, with deployment controlled through Azure DevOps.</blockquote>
 </section>
 <footer>Lakehouse CI/CD &nbsp; / &nbsp; Anonymised architecture overview</footer>
 </main>
 </body>
 </html>
+
 

@@ -1,0 +1,11 @@
+I’d keep the existing UAT catalog and schemas in place. The approach that’s worked well for us is to give each developer their own schemas in a shared workspace.
+
+We use three non-production catalogs. Raw holds ingested data, Curated holds transformed data and domain schemas, and Serving supports Power BI. We can apply the same developer isolation pattern in a single catalog without moving existing UAT tables.
+
+For example, we could keep raw.transactions for UAT and use dev01_raw.transactions and dev02_raw.transactions for development. The same pattern works for domain schemas such as dev01_pricing and dev02_pricing.
+
+I agree that personal table prefixes would avoid creating new schemas. The trade-off is that each hardcoded table reference would need to resolve the right prefix. With personal schemas, table names stay the same. We’d still need to update hardcoded schema references, so the effort depends on how the notebooks resolve names today.
+
+If the catalog is already configurable and schema names are hardcoded throughout, a catalog per developer could require fewer code changes. It would also mean provisioning and managing a catalog for each developer.
+
+Could we try one end-to-end pipeline with two developers first? I’d check the permissions, output tables, storage paths and checkpoints, then confirm that both runs can finish independently without changing UAT. That would give us a concrete comparison before we change anything more broadly.
