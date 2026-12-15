@@ -62,6 +62,10 @@ figcaption{font-weight:650;margin-bottom:12px}
 @media screen and (max-width:680px){.map,.lane,.nodes{grid-template-columns:1fr}.lane .tile+.tile:before{content:"↓";top:-12px;left:calc(50% - 11px)}.tile{min-height:48px}}
 @media print{figure{font-size:9pt;print-color-adjust:exact}.catalog{color:#183950;background:white;border:1px solid #5275a2}.tile{min-height:45px;padding:5px}.join{margin:2px}.flow h3{break-after:avoid}}
 @media screen and (max-width:680px){.nodes[aria-hidden] span+span{display:none}}
+.download{display:inline-block;background:#81edda;color:#102e47;font-weight:700;border-radius:7px;text-decoration:none;padding:10px 18px;margin-top:8px}
+.download:hover,.download:focus{background:white;text-decoration:underline}
+@page{size:A4;margin:13mm 15mm}
+@media print{.download{display:none}body{font-size:10pt;line-height:1.35}header,section,footer{padding:7px 0}section h3,p,h2,figure,pre,aside,ol,ul{margin:6px 0}th,td,li{padding:4px}table{font-size:9pt}.zone,article,aside,pre{padding:8px}.zone{margin-top:7px}.nodes{margin-top:5px}.flow{font-size:9.5pt}header p{font-size:11pt}h2{font-size:16pt}.tile{min-height:37px}.boundary{padding:7px}}
 </style>
 </head>
 <body>
@@ -70,6 +74,7 @@ figcaption{font-weight:650;margin-bottom:12px}
 <small>Architecture overview &nbsp; / &nbsp; Azure DevOps + Databricks</small>
 <h1>Lakehouse CI/CD</h1>
 <p>Developers work in personal environments. QA runs user acceptance testing (UAT) against a shared deployment. Both use the same non-production workspace, alongside a stable release candidate. Production has its own workspace.</p>
+<a class="download" href="lakehouse-cicd.pdf" download>↓ Download PDF for offline reading</a>
 </header>
 <section>
 <h2><span>01</span>Current CI/CD approach</h2>
